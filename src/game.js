@@ -114,7 +114,6 @@ let ctx;
 let started = false;
 let playing = false;
 
-// NEW: Pause state
 let paused = false;
 let pauseReason = null;
 
@@ -296,9 +295,9 @@ export function startGame(gameCanvas) {
   requestAnimationFrame(loop);
 }
 
-// Game starts after calibration
+// Called from main.js. The first call after the face setup starts the countdown.
 export function setGameRunning(value) {
-  // Face detection must not override a pause
+  // the camera loop calls this every frame, it must not undo a pause
   if (paused || phase === "levelDone") return;
 
   playing = Boolean(value);
@@ -313,7 +312,8 @@ export function setGameRunning(value) {
   }
 }
 
-// NEW: Stop the game
+// Freezes the game at the current position.
+// reason: 'manual' (button), 'tracking' (face lost) or 'background' (tab hidden)
 export function pauseGame(reason = "manual") {
   if (paused || phase === "intro" || phase === "levelDone") {
     return false;
@@ -326,7 +326,7 @@ export function pauseGame(reason = "manual") {
   return true;
 }
 
-// NEW: Continue at the same position
+// Continues exactly where the game was paused
 export function resumeGame() {
   if (!paused || phase === "levelDone") {
     return false;
@@ -339,7 +339,7 @@ export function resumeGame() {
   return true;
 }
 
-// Information for MediaPipe and controls
+// Everything main.js needs to know about the current challenge
 export function getExerciseState() {
   return {
     phase,
@@ -375,7 +375,8 @@ function bursts(x, y, color, number = 20) {
   }
 }
 
-// Accept the correct face movement
+// Called when the player did a movement. Only counts if it's the one the
+// current challenge is waiting for. Returns true if it was accepted.
 function act(type) {
   if (
     !playing ||
@@ -555,13 +556,13 @@ function update(dt) {
   }
 }
 
-// Animation loop – pause stops every update
+// Animation loop. While paused we keep drawing but nothing moves.
 function loop(time) {
   const dt = lastTime
     ? Math.min((time - lastTime) / 1000, .05)
     : 0;
 
-  // Keep updating the timestamp to avoid a jump on resume
+  // update lastTime even while paused, otherwise dt would be huge after resume
   lastTime = time;
 
   if (!paused) {
@@ -1160,8 +1161,9 @@ function draw() {
   drawHud();
 }
 
-// Keyboard controls for testing without webcam
-window.addEventListener("keydown", event => {
+// Keyboard shortcuts so I can test the game without a camera.
+// Only in dev mode (npm run dev), not in the built version.
+if (import.meta.env.DEV) window.addEventListener("keydown", event => {
   if (
     event.repeat ||
     ["INPUT", "SELECT", "TEXTAREA"].includes(
